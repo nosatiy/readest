@@ -87,7 +87,7 @@ export default function ByokEditor({
               dir='ltr'
               spellCheck={false}
               autoCapitalize='none'
-              className={input}
+              className={`${input} rtl:text-right`}
               value={draft.baseUrl}
               onChange={(e) => update({ baseUrl: e.target.value, apiKey: '' })}
             />
