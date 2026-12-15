@@ -11,6 +11,7 @@ vi.mock('@/services/environment', () => ({
 }));
 
 vi.mock('@/utils/misc', () => ({
+  getOSPlatform: () => 'linux',
   stubTranslation: (s: string) => s,
 }));
 

@@ -226,3 +226,19 @@ describe('translations of a book synced with Book Data', () => {
     expect(app.files.size).toBe(0);
   });
 });
+
+describe('Android BYOK', () => {
+  it('is selectable without a Readest login only on native Android', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Android' });
+    try {
+      isTauriMock.mockReturnValue(false);
+      expect(getTranslators().some((t) => t.name === 'byok')).toBe(false);
+      isTauriMock.mockReturnValue(true);
+      const provider = getTranslators().find((t) => t.name === 'byok');
+      expect(provider).toBeDefined();
+      expect(isTranslatorAvailable(provider!, false, false)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

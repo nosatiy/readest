@@ -1,6 +1,7 @@
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
 import { TranslationProvider } from '../types';
 import { createCustomTranslator } from '../custom';
+import { byokProvider, isByokAvailable } from './byok';
 import { deeplProvider } from './deepl';
 import { azureProvider } from './azure';
 import { googleProvider } from './google';
@@ -40,7 +41,7 @@ export const getTranslators = (): TranslationProvider[] => {
     .getState()
     .getAvailableTranslators()
     .map(createCustomTranslator);
-  return [...availableTranslators, ...custom];
+  return [...availableTranslators, ...(isByokAvailable() ? [byokProvider] : []), ...custom];
 };
 
 export const getTranslator = (name: TranslatorName): TranslationProvider | undefined => {

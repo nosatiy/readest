@@ -42,6 +42,8 @@ import {
   SettingsSwitchRow,
 } from './primitives';
 import CustomDictionaries from './CustomDictionaries';
+import { isByokAvailable } from '@/services/translators/providers/byok';
+import ByokEditor from './ByokEditor';
 import CustomTranslators from './CustomTranslators';
 import WordLensPanel from './WordLensPanel';
 import ColorInput from './theme/ColorInput';
@@ -99,6 +101,7 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   );
   const [showCustomDictionaries, setShowCustomDictionaries] = useState(false);
   const [showCustomTranslators, setShowCustomTranslators] = useState(false);
+  const [showByok, setShowByok] = useState(false);
   const [showWordLens, setShowWordLens] = useState(false);
 
   // Translation is unavailable for PDFs and for books already in the target
@@ -438,6 +441,17 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     );
   }
 
+  if (showByok) {
+    return (
+      <ByokEditor
+        targetLang={
+          resolveTargetLang(translateTargetLang, getBookData(bookKey)?.book) || getLocale()
+        }
+        onBack={() => setShowByok(false)}
+      />
+    );
+  }
+
   if (showCustomTranslators) {
     return (
       <div className='w-full'>
@@ -527,6 +541,9 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
             options={getTranslationProviderOptions()}
           />
         </SettingsRow>
+        {isByokAvailable() && (
+          <NavigationRow title={_('Configure OpenAI BYOK')} onClick={() => setShowByok(true)} />
+        )}
         {isLLMProvider && (
           <SettingsRow label={_('Prompt')} data-setting-id='settings.language.translationPrompt'>
             <SettingsSelect
