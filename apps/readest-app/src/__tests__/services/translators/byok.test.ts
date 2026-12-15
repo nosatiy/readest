@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import ByokEditor from '@/components/settings/ByokEditor';
+import { render, fireEvent, waitFor, renderHook, act } from '@testing-library/react';
 import {
   defaults,
   readByokDraft,
@@ -23,7 +25,10 @@ vi.mock('@/utils/bridge', () => ({
 vi.mock('@/utils/supabase', () => ({ supabase: { auth: {}, from: vi.fn() } }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ token: null }) }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {} }) }));
-vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => s }));
+vi.mock('@/hooks/useTranslation', () => {
+  const identity = (s: string) => s;
+  return { useTranslation: () => identity };
+});
 vi.mock('@/services/environment', async (original) => ({
   ...(await original<typeof import('@/services/environment')>()),
   isTauriAppPlatform: () => true,
@@ -49,9 +54,32 @@ describe('BYOK with a mock vault and Chat Completions endpoint', () => {
     await saveByok(config);
   });
 
+  it('tests the draft without persisting it and masks the saved key', async () => {
+    const onBack = vi.fn();
+    const page = render(createElement(ByokEditor, { targetLang: 'fr', onBack }));
+    await page.findByDisplayValue('mock');
+    const key = page.getByLabelText('API Key') as HTMLInputElement;
+    expect(key.type).toBe('password');
+    expect(key.value).toBe('');
+    fireEvent.change(page.getByLabelText('Model'), { target: { value: 'draft-model' } });
+    fireEvent.click(page.getByText('Test Connection'));
+    await page.findByText('Connection successful');
+    expect(JSON.parse(api.mock.calls[0]![1].body).model).toBe('draft-model');
+    expect((await readByokDraft())?.model).toBe('mock');
+    fireEvent.click(page.getByText('Save'));
+    await waitFor(() => expect(onBack).toHaveBeenCalledOnce());
+    expect((await readByokDraft())?.model).toBe('draft-model');
+    page.unmount();
+  });
+
   it('uses the reader cache while signed out and invalidates on settings changes', async () => {
     const { result } = renderHook(() =>
-      useTranslator({ provider: 'byok', sourceLang: 'en', targetLang: 'fr' }),
+      useTranslator({
+        provider: 'byok',
+        bookHash: 'local-book',
+        sourceLang: 'en',
+        targetLang: 'fr',
+      }),
     );
     await act(async () => {
       expect(await result.current.translate(['Hello'])).toEqual(['Bonjour']);

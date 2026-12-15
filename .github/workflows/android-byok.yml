@@ -21,9 +21,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      NEXT_PUBLIC_READEST_BYOK: '1'
-      NEXT_PUBLIC_APP_PLATFORM: tauri
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -53,6 +50,9 @@ jobs:
           pnpm setup-vendors
           pnpm test --run src/__tests__/services/translators src/__tests__/hooks/useTranslator.test.tsx src/__tests__/app/reader/hooks/useTextTranslation src/__tests__/components/settings/LangPanel.test.tsx
       - name: Build ARM64 in a clean checkout
+        env:
+          NEXT_PUBLIC_READEST_BYOK: '1'
+          NEXT_PUBLIC_APP_PLATFORM: tauri
         working-directory: apps/readest-app
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"

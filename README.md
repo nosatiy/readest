@@ -1,3 +1,79 @@
+# Readest BYOK · Android ARM64
+
+Личный форк [Readest](https://github.com/readest/readest) под [AGPL-3.0](LICENSE).
+Изменения от 15 декабря 2026 года добавляют независимый переводчик OpenAI Chat Completions и сборку для Android 8+ (ARM64). Идентификатор приложения `io.github.nosatiy.readest.byok` позволяет установить его рядом с оригиналом. Для BYOK не нужны аккаунт и подписка Readest. Провайдер API может взимать плату.
+
+## Установка и обновление
+
+1. Откройте **Actions → Readest BYOK ARM64 → успешный запуск → Artifacts → Readest-BYOK-arm64**. Для скачивания архива войдите в GitHub. Распакуйте ZIP. В опубликованных **Releases** APK доступен напрямую. Архив `unsigned-build` служит промежуточным файлом.
+2. Проверьте сумму командой `sha256sum -c Readest-BYOK-*.apk.sha256`. Откройте APK на устройстве и разрешите установку из выбранного источника. Приложение хранит свою библиотеку отдельно.
+3. Для обновления установите поверх предыдущей версии APK с тем же ключом и большим номером сборки. Автообновление из официального канала Readest в сборке BYOK отключено.
+4. **Preview** подписан одноразовым ключом. Переход на другую сборку потребует экспорта данных, удаления preview и повторного импорта. Для постоянного использования сначала настройте подпись, как описано ниже.
+
+## Настройка перевода EPUB
+
+1. Откройте **Настройки → Язык → Перевод → Настроить OpenAI BYOK**.
+2. Укажите **Base URL** совместимого сервера, например `https://api.openai.com/v1`. Приложение добавит `/chat/completions`. Используйте HTTPS без логина, пароля, параметров запроса и фрагмента. Введите API-ключ в отдельное поле и укажите точное имя модели.
+3. В системном промпте доступны `{{sourceLang}}`, `{{targetLang}}`, `{{bookTitle}}` и `{{bookAuthor}}`. Сохраните указание целевого языка. Пустая температура и уровень рассуждений «По умолчанию» исключают параметры из запроса. Для поддерживающих их моделей можно задавать `temperature` от 0 до 2 и `reasoning_effort` от `none` до `xhigh`. Набор допустимых значений зависит от сервера.
+4. Нажмите **Проверить соединение**. Приложение запросит перевод короткой тестовой фразы с текущими настройками. После успешной проверки нажмите **Сохранить**. Для замены адреса заново введите ключ. Кнопка **Удалить** удаляет настройки BYOK с устройства.
+5. Откройте EPUB. В **Настройки → Язык → Перевод** выберите **Сервис перевода → OpenAI BYOK**, целевой язык и включите перевод. Кнопка показа исходного текста переключает двуязычное чтение. Читалка запрашивает фрагменты по мере чтения. Если переключатель недоступен, проверьте язык книги и выберите другой целевой язык. После изменения параметров заново откройте книгу для обновления уже показанных фрагментов.
+
+Ключ и настройки находятся в Android EncryptedSharedPreferences с мастер-ключом Android Keystore. Ключ не синхронизируется. В целях безопасности перенаправления отключены. На настроенный сервер уходят текст, системный промпт с подставленными данными книги и заголовок авторизации. Не вставляйте секреты в промпт и URL. Обычные коммерческие сервисы Readest сохраняют свои ограничения.
+
+Переводы BYOK остаются в локальном кэше читалки (память и IndexedDB). Повторные запросы возможны после очистки или вытеснения данных, смены модели, URL, промпта, языка, температуры или режима рассуждений. Смена только ключа не сбрасывает кэш. В случае 401/403 проверьте ключ и доступ, при 404 адрес и имя модели, при 400/422 сбросьте дополнительные параметры, при 429 проверьте квоту и лимиты. Повторные запросы при ошибке автоматически на другого провайдера не перенаправляются.
+
+## Постоянная подпись и GitHub Actions
+
+Выполните один раз на доверенном компьютере с JDK и авторизованным GitHub CLI. Из корня клона форка создайте ключ **вне репозитория** и загрузите два секрета в свой репозиторий. Используйте один пароль для контейнера и ключа, без перевода строки. Пароль вводится скрыто.
+
+```bash
+umask 077
+mkdir -p "$HOME/.readest-byok"
+key="$HOME/.readest-byok/release.p12"
+keytool -genkeypair -storetype PKCS12 -keystore "$key" -alias byok \
+  -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Readest BYOK"
+repo=$(git remote get-url origin)
+base64 < "$key" | tr -d '\n' | gh secret set BYOK_KEYSTORE_BASE64 --repo "$repo"
+gh secret set BYOK_KEYSTORE_PASSWORD --repo "$repo"
+```
+
+Сохраните резервную копию контейнера и пароля раздельно. Потеря ключа лишает возможности обновлять существующую установку. Для ручной настройки используйте **Settings → Secrets and variables → Actions**. Никогда не загружайте API-ключ переводчика в GitHub. Ограничьте запись в `main` доверенными авторами и проверяйте изменения workflow перед слиянием.
+
+[Workflow](.github/workflows/android-byok.yml) запускается при push в `main` и `feat/android-byok`. После слияния в `main` доступен **Actions → Readest BYOK ARM64 → Run workflow**. Выберите `main` и установите флажок `release` для публикации APK и SHA-256 в Releases. Релиз требует обоих секретов. Сборка и подпись разделены между машинами. Только шаг подписи в `main` получает постоянный ключ. При отсутствии обоих секретов обычная сборка выдаёт preview.
+
+## Локальная сборка
+
+В чистом клоне с подмодулями нужны Node 24, pnpm из package.json, JDK 17, Rust stable, Android SDK 36 и NDK 28.2.13676358. Укажите `ANDROID_HOME` и `JAVA_HOME`. Пример для Bash, из корня форка, с заранее созданным ключом. Генератор Tauri перезаписывает файлы Android, поэтому используйте чистый клон.
+
+```bash
+set -e
+git submodule update --init --recursive
+rustup target add aarch64-linux-android
+sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+pnpm install --frozen-lockfile
+cd apps/readest-app
+pnpm setup-vendors
+pnpm test --run src/__tests__/services/translators src/__tests__/hooks/useTranslator.test.tsx
+export NEXT_PUBLIC_READEST_BYOK=1 NEXT_PUBLIC_APP_PLATFORM=tauri
+export BYOK_VERSION_CODE=1000001 # увеличивайте при каждом обновлении
+mv src-tauri/gen/android "$(mktemp -d)/tracked-android"
+pnpm tauri android init
+pnpm tauri icon ../../data/icons/readest-book.png
+git restore -- src-tauri/gen/android src-tauri/icons
+pnpm tauri android build --apk -t aarch64
+signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+"$signer" sign --ks "$HOME/.readest-byok/release.p12" --ks-key-alias byok \
+  --out Readest-BYOK-arm64.apk src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
+"$signer" verify --verbose --print-certs Readest-BYOK-arm64.apk
+```
+
+Для обновления исходников добавьте `git remote add upstream https://github.com/readest/readest.git`, затем в отдельной ветке выполните `git fetch upstream main`, `git merge upstream/main` и обновите подмодули. Перед публикацией проверьте настройки Android, тесты и подпись. При распространении изменённой версии сохраните уведомления об авторстве, лицензию и предоставьте соответствующие исходники со скриптами сборки.
+
+---
+
+## Документация исходного проекта
+
 <div align="center">
   <a href="https://readest.com?utm_source=github&utm_medium=referral&utm_campaign=readme" target="_blank">
     <img src="https://github.com/readest/readest/blob/main/apps/readest-app/src-tauri/icons/icon.png?raw=true" alt="Readest Logo" width="20%" />
