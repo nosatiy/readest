@@ -338,3 +338,26 @@ describe('LangPanel — Translate To Book Language (#8262)', () => {
     expect(getEnableTranslationToggle().disabled).toBe(true);
   });
 });
+
+it('offers configurable translation cache limits on Android', () => {
+  vi.stubEnv('NEXT_PUBLIC_APP_PLATFORM', 'tauri');
+  vi.stubGlobal('navigator', { userAgent: 'Android', language: 'en-US' });
+  try {
+    render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
+    fireEvent.click(screen.getByText('Translation cache'));
+    expect(screen.getByDisplayValue('90')).toBeTruthy();
+    expect(screen.getByDisplayValue('100000')).toBeTruthy();
+    expect(screen.getByDisplayValue('10')).toBeTruthy();
+    fireEvent.change(screen.getByDisplayValue('90'), { target: { value: '0' } });
+    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('Translation cache'));
+    expect(screen.getByDisplayValue('0')).toBeTruthy();
+    fireEvent.click(screen.getByText('Reset to defaults'));
+    expect(screen.getByDisplayValue('90')).toBeTruthy();
+    fireEvent.click(screen.getByText('Save'));
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});

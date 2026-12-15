@@ -172,3 +172,13 @@ describe('SelectModeActions pack', () => {
     expect(getAction('Pack').className).toContain('btn-disabled');
   });
 });
+
+it('offers translation when an EPUB is selected', () => {
+  const onTranslate = vi.fn();
+  const props = { ...baseProps, onTranslate };
+  const page = render(<SelectModeActions {...props} />);
+  fireEvent.click(getAction('Translate'));
+  expect(onTranslate).toHaveBeenCalledOnce();
+  page.rerender(<SelectModeActions {...baseProps} />);
+  expect(screen.queryByText('Translate')).toBeNull();
+});

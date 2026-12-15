@@ -112,6 +112,10 @@ export async function saveByok(draft: ByokConfig | null) {
 }
 
 async function request(config: ByokConfig, system: string, text: string) {
+  if (text.includes('⟦1⟧')) {
+    system +=
+      '\nKeep every numbered inline boundary ⟦1⟧, ⟦2⟧, etc. exactly once, in order, between the corresponding translated phrases.';
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 90000);
   try {

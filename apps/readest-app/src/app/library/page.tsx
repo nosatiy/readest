@@ -137,6 +137,7 @@ import ImportFromFolderDialog, {
 import WebSourcesDialog from './components/WebSourcesDialog';
 import ImportNovelDialog from './components/ImportNovelDialog';
 import ImportPastedTextDialog from './components/ImportPastedTextDialog';
+import TranslateEpubDialog from './components/TranslateEpubDialog';
 import NowPlayingBar from './components/NowPlayingBar';
 import { convertToEpubWithWorker } from '@/services/send/conversion/conversionWorker';
 import type { WebBrowserPage } from '@/services/webBrowser/webBrowser';
@@ -334,6 +335,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   );
   const librarySearchTargetRef = useRef(librarySearchTarget);
   const librarySearchConfigRef = useRef(librarySearchConfig);
+  const [translationBook, setTranslationBook] = useState<Book | null>(null);
   const [showDetailsBook, setShowDetailsBook] = useState<Book | null>(null);
   const [detailsPanel, setDetailsPanel] = useState<HTMLDivElement | null>(null);
   const [failedImportsModal, setFailedImportsModal] = useState<FailedImport[] | null>(null);
@@ -2222,6 +2224,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                   handleBookDeleteLocalCopy={handleBookDelete('local')}
                   handleSetSelectMode={handleSetSelectMode}
                   handleShowDetailsBook={handleShowDetailsBook}
+                  onTranslateBook={setTranslationBook}
                   handleLibraryNavigation={handleLibraryNavigation}
                   booksTransferProgress={booksTransferProgress}
                   handlePushLibrary={pushLibrary}
@@ -2362,6 +2365,18 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         onClose={() => setShowImportNovel(false)}
         onImport={handleImportNovelFile}
       />
+      {translationBook && (
+        <TranslateEpubDialog
+          book={translationBook}
+          initialTarget={viewSettings.translateTargetLang}
+          onClose={() => setTranslationBook(null)}
+          loadSource={async () => (await appService.loadBookContent(translationBook)).file}
+          onImport={async (file) => {
+            const { importedCount } = await importBooks([{ file }], translationBook.groupId || '');
+            return importedCount > 0;
+          }}
+        />
+      )}
       <ImportPastedTextDialog
         isOpen={showImportPastedText}
         onClose={() => setShowImportPastedText(false)}

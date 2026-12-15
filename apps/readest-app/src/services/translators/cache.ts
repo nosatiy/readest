@@ -1,3 +1,4 @@
+import { pruneLimits } from './cacheLimits';
 import { TranslationCache } from './types';
 
 const DB_NAME = 'TranslationCache';
@@ -436,81 +437,41 @@ export const pruneCache = async (
     const db = await openDatabase();
     const transaction = db.transaction(STORE_NAME, dryRun ? 'readonly' : 'readwrite');
     const store = transaction.objectStore(STORE_NAME);
-    const getAllRequest = store.getAll();
-
+    // Iterate newest first without loading an unbounded store into the WebView.
+    const request = store.index('timestamp').openCursor(null, 'prev');
+    const cutoff = maxAge ? Date.now() - maxAge : -Infinity;
+    const encoder = new TextEncoder();
+    let seen = 0;
+    let bytes = 0;
+    let count = 0;
     return new Promise((resolve) => {
-      getAllRequest.onsuccess = () => {
-        const entries = getAllRequest.result as CacheEntry[];
-        const entriesToPrune: CacheEntry[] = [];
-
-        if (maxAge) {
-          const cutoffTime = Date.now() - maxAge;
-          const agedEntries = entries.filter((entry) => entry.timestamp < cutoffTime);
-          entriesToPrune.push(...agedEntries);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        const entry = cursor.value as CacheEntry;
+        seen++;
+        let remove = entry.timestamp < cutoff || (!!maxEntries && seen > maxEntries);
+        if (!remove && maxSizeInBytes) {
+          if (bytes <= maxSizeInBytes) bytes += encoder.encode(JSON.stringify(entry)).byteLength;
+          remove = bytes > maxSizeInBytes;
         }
-
-        if (maxEntries && entries.length > maxEntries) {
-          const sortedEntries = [...entries].sort((a, b) => a.timestamp - b.timestamp);
-          const excessEntries = sortedEntries.slice(0, entries.length - maxEntries);
-
-          const prunedKeys = new Set(entriesToPrune.map((e) => e.key));
-          excessEntries.forEach((entry) => {
-            if (!prunedKeys.has(entry.key)) {
-              entriesToPrune.push(entry);
-            }
-          });
-        }
-
-        if (maxSizeInBytes) {
-          let currentSize = 0;
-          entries.forEach((entry) => {
-            const entryString = JSON.stringify(entry);
-            currentSize += entryString.length;
-          });
-
-          if (currentSize > maxSizeInBytes) {
-            const remainingEntries = entries
-              .filter((entry) => !entriesToPrune.some((e) => e.key === entry.key))
-              .sort((a, b) => a.timestamp - b.timestamp);
-
-            let sizeToRemove = currentSize - maxSizeInBytes;
-            const prunedKeys = new Set(entriesToPrune.map((e) => e.key));
-
-            for (const entry of remainingEntries) {
-              if (sizeToRemove <= 0) break;
-
-              if (!prunedKeys.has(entry.key)) {
-                const entryString = JSON.stringify(entry);
-                const entrySize = entryString.length * 2;
-
-                entriesToPrune.push(entry);
-                prunedKeys.add(entry.key);
-                sizeToRemove -= entrySize;
-              }
-            }
-          }
-        }
-
-        const pruneCount = entriesToPrune.length;
-
-        if (!dryRun && pruneCount > 0) {
-          entriesToPrune.forEach((entry) => {
-            store.delete(entry.key);
-
+        if (remove) {
+          count++;
+          if (!dryRun) {
+            cursor.delete();
             delete memoryCache[entry.key];
             delete memoryTimestamps[entry.key];
-          });
+          }
         }
-
-        resolve(pruneCount);
+        cursor.continue();
       };
-
-      getAllRequest.onerror = () => {
-        resolve(0);
-      };
-
       transaction.oncomplete = () => {
         db.close();
+        resolve(count);
+      };
+      transaction.onabort = () => {
+        db.close();
+        resolve(0);
       };
     });
   } catch (error) {
@@ -545,11 +506,7 @@ export const initCache = async (
     },
     autoPrune = true,
     pruneInterval = 60 * 60 * 1000,
-    pruneOptions = {
-      maxAge: 90 * 24 * 60 * 60 * 1000,
-      maxEntries: 100000,
-      maxSizeInBytes: 10 * 1024 * 1024,
-    },
+    pruneOptions,
   } = options;
 
   if (preload) {
@@ -559,10 +516,10 @@ export const initCache = async (
   let intervalId: number | null = null;
 
   if (autoPrune) {
-    await pruneCache(pruneOptions);
+    await pruneCache(pruneOptions ?? pruneLimits());
 
     intervalId = window.setInterval(async () => {
-      await pruneCache(pruneOptions);
+      await pruneCache(pruneOptions ?? pruneLimits());
     }, pruneInterval);
   }
 
@@ -576,7 +533,9 @@ export const initCache = async (
 let cleanupFunction: (() => void) | null = null;
 
 if (typeof window !== 'undefined') {
-  initCache().then((cleanup) => {
+  // An unbounded store can be much larger than the WebView heap. Read
+  // entries on demand instead of loading the entire database at startup.
+  initCache({ preload: false }).then((cleanup) => {
     cleanupFunction = cleanup;
   });
 

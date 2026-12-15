@@ -48,7 +48,7 @@ jobs:
         working-directory: apps/readest-app
         run: |
           pnpm setup-vendors
-          pnpm test --run src/__tests__/services/translators src/__tests__/hooks/useTranslator.test.tsx src/__tests__/app/reader/hooks/useTextTranslation src/__tests__/components/settings/LangPanel.test.tsx
+          pnpm test --run src/__tests__/services/translators src/__tests__/hooks/useTranslator.test.tsx src/__tests__/app/reader/hooks/useTextTranslation src/__tests__/components/settings/LangPanel.test.tsx src/__tests__/app/library/select-mode-actions.test.tsx src/__tests__/app/library/translate-epub-dialog.test.tsx
       - name: Build ARM64 in a clean checkout
         env:
           NEXT_PUBLIC_READEST_BYOK: '1'
