@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { useEffect, useRef } from 'react';
 import {
   MdDelete,
+  MdTranslate,
   MdOpenInNew,
   MdOutlineCancel,
   MdInfoOutline,
@@ -33,6 +34,7 @@ interface SelectModeActionsProps {
   onGroup: () => void;
   onTag: () => void;
   onDetails: () => void;
+  onTranslate?: () => void;
   onStatus: () => void;
   // Queues every cloud-only book in the selection, groups included (#5244).
   onDownload: () => void;
@@ -64,6 +66,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
   onGroup,
   onTag,
   onDetails,
+  onTranslate,
   onStatus,
   onDownload,
   onSend,
@@ -167,6 +170,16 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
           <MdInfoOutline />
           <div>{_('Details')}</div>
         </button>
+        {hasSingleSelection && hasValidBooks && onTranslate && (
+          <button
+            type='button'
+            onClick={onTranslate}
+            className='flex flex-col items-center justify-center gap-1'
+          >
+            <MdTranslate />
+            <div>{_('Translate')}</div>
+          </button>
+        )}
         <button
           onClick={onDownload}
           className={clsx(

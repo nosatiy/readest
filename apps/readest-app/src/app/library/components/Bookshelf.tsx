@@ -115,6 +115,7 @@ interface BookshelfProps {
   handleBookDeleteLocalCopy: (book: Book, syncBooks?: boolean) => Promise<boolean>;
   handleSetSelectMode: (selectMode: boolean) => void;
   handleShowDetailsBook: (book: Book) => void;
+  onTranslateBook?: (book: Book) => void;
   handleLibraryNavigation: (targetGroup: string, shelfId?: string) => void;
   handlePushLibrary: () => Promise<void>;
   /** Direct (non-queued) downloads only; queue transfers are read from the store. */
@@ -140,6 +141,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   handleBookDeleteLocalCopy,
   handleSetSelectMode,
   handleShowDetailsBook,
+  onTranslateBook,
   handleLibraryNavigation,
   handlePushLibrary,
   booksTransferProgress,
@@ -974,6 +976,12 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   );
 
   const selectedBooks = getSelectedBooks();
+  const selectedEpub =
+    isSelectMode && appService?.isAndroidApp && selectedBooks.length === 1
+      ? libraryBooks.find(
+          (book) => book.hash === selectedBooks[0] && book.format === 'EPUB' && !book.deletedAt,
+        )
+      : undefined;
 
   // Bulk download (#5244): a selected group stands in for every book it shows,
   // which is how a 300-book folder gets onto a new device in one action. Only
@@ -1404,6 +1412,14 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           onGroup={groupSelectedBooks}
           onTag={tagSelectedBooks}
           onDetails={openBookDetails}
+          onTranslate={
+            selectedEpub && onTranslateBook
+              ? () => {
+                  handleSetSelectMode(false);
+                  onTranslateBook(selectedEpub);
+                }
+              : undefined
+          }
           onStatus={showStatusSelection}
           onDownload={downloadSelectedBooks}
           onSend={sendSelectedBook}

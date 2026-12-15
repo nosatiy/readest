@@ -29,7 +29,20 @@ import {
 } from '@/store/customTranslatorStore';
 import { isCustomTranslatorName } from '@/services/translators/custom';
 import { isCustomTranslatorAllowed } from '@/utils/access';
+import { byokProvider, ByokError, getByokProvider } from '@/services/translators/providers/byok';
 import { useTranslation } from './useTranslation';
+
+let lastByokAlert = 0;
+const reportByokError = (error: unknown, translate: (key: string) => string) => {
+  if (error instanceof ByokError && Date.now() - lastByokAlert > 5000) {
+    lastByokAlert = Date.now();
+    eventDispatcher.dispatch('toast', {
+      timeout: 5000,
+      message: translate(error.message),
+      type: 'error',
+    });
+  }
+};
 
 export function useTranslator({
   provider = 'deepl',
@@ -95,7 +108,14 @@ export function useTranslator({
       const targetLanguage = options?.target || targetLang || getLocale();
       const useCache = options?.useCache ?? false;
       const context = { promptId, bookTitle, bookAuthor };
-      const activeTranslator = translators.find((t) => t.name === selectedProvider);
+      const selected = translators.find((t) => t.name === selectedProvider);
+      const activeTranslator =
+        selected === byokProvider
+          ? await getByokProvider().catch((error) => {
+              reportByokError(error, _);
+              throw error;
+            })
+          : selected;
       const cacheProvider =
         activeTranslator?.getCacheKey?.(sourceLanguage, targetLanguage, context) ??
         selectedProvider;
@@ -107,9 +127,10 @@ export function useTranslator({
 
       const textsNeedingTranslation: string[] = [];
       const indicesNeedingTranslation: number[] = [];
-      const book = bookHash
-        ? openBookTranslations(await envConfig.getAppService(), bookHash)
-        : undefined;
+      const book =
+        bookHash && selected !== byokProvider
+          ? openBookTranslations(await envConfig.getAppService(), bookHash)
+          : undefined;
       const keyOf = (text: string) =>
         getCacheKey(text, sourceLanguage, targetLanguage, cacheProvider);
 
@@ -208,6 +229,7 @@ export function useTranslator({
         setLoading(false);
         return enablePolishing ? polish(results, targetLanguage) : results;
       } catch (err) {
+        reportByokError(err, _);
         if (err instanceof Error && err.message.includes(ErrorCodes.DAILY_QUOTA_EXCEEDED)) {
           eventDispatcher.dispatch('toast', {
             timeout: 5000,
